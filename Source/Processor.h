@@ -20,6 +20,7 @@ inline constexpr const char* roomHeightId = "roomHeight";
 inline constexpr const char* reflectionId = "reflections";
 inline constexpr const char* trimId = "trim";
 inline constexpr const char* originalId = "original";
+inline constexpr const char* eqId = "listenEQ";
 
 class Processor final : public juce::AudioProcessor
 {
@@ -49,6 +50,7 @@ public:
     juce::AudioProcessorValueTreeState parameters;
     Scene getScene() const;
     void recallPosition(int index);
+    int getPositionPreset() const;
 
 private:
     struct Engines;
@@ -63,8 +65,9 @@ private:
     std::atomic<float>& reflection;
     std::atomic<float>& trim;
     std::atomic<float>& original;
+    std::atomic<float>& eq;
 
-    juce::SmoothedValue<float> wetMix, wetGain;
+    juce::SmoothedValue<float> wetMix, wetGain, eqMix;
     bool prepared = false;
     std::atomic<bool> clearTails { false };
 };

@@ -37,6 +37,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout makeLayout()
     add(trimId, "Trim binaurale", -18.0f, 12.0f, 0.1f, 0.0f, "dB");
     layout.add(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID { originalId, 1 }, "Stereo originale", false));
+    layout.add(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID { eqId, 2 }, "EQ ascolto", false));
     return layout;
 }
 
@@ -47,6 +49,48 @@ void setPositionParameter(juce::AudioProcessorValueTreeState& parameters, const 
     parameter.setValueNotifyingHost(parameter.convertTo0to1(value));
     parameter.endChangeGesture();
 }
+
+struct ListeningEq
+{
+    using Iir = juce::dsp::IIR::Filter<float>;
+    using Coefficients = juce::dsp::IIR::Coefficients<float>;
+
+    void prepare(double rate)
+    {
+        const auto shelfFrequency = std::min(1759.0, 0.45 * rate);
+        const auto bellFrequency = std::min(7826.4, 0.45 * rate);
+        // ReaEQ's shelf bandwidth is not the bell's octave-to-Q mapping.
+        // This fixed Q matches the measured +3 dB / 0.80 octave shelf.
+        constexpr float shelfQ = 0.775760f;
+        const auto omega = juce::MathConstants<double>::twoPi * bellFrequency / rate;
+        const auto bellQ = 1.0 / (2.0 * std::sinh(std::log(2.0) * omega / std::sin(omega)));
+        const auto shelfCoefficients = Coefficients::makeHighShelf(
+            rate, static_cast<float>(shelfFrequency), shelfQ, juce::Decibels::decibelsToGain(3.0f));
+        const auto bellCoefficients = Coefficients::makePeakFilter(
+            rate, static_cast<float>(bellFrequency), static_cast<float>(bellQ), juce::Decibels::decibelsToGain(4.1f));
+        for (auto& f : shelf)
+            f.coefficients = shelfCoefficients;
+        for (auto& f : bell)
+            f.coefficients = bellCoefficients;
+        reset();
+    }
+
+    void reset()
+    {
+        for (auto& f : shelf)
+            f.reset();
+        for (auto& f : bell)
+            f.reset();
+    }
+
+    float process(int channel, float dry, float amount)
+    {
+        const auto filtered = bell[channel].processSample(shelf[channel].processSample(dry));
+        return dry + amount * (filtered - dry);
+    }
+
+    std::array<Iir, 2> shelf, bell;
+};
 }
 
 struct Processor::Engines
@@ -108,6 +152,7 @@ struct Processor::Engines
 
     Speaker left, right;
     BinauralDecoderAudioProcessor decoder;
+    ListeningEq listeningEq;
     juce::AudioBuffer<float> field, rightField;
     juce::MidiBuffer noMidi;
     int blockSize = 0;
@@ -130,6 +175,7 @@ struct Processor::Engines
         }
         decoder.setPlayConfigDetails(channels, 2, rate, blockSize);
         decoder.prepareToPlay(rate, blockSize);
+        listeningEq.prepare(rate);
         // Let RoomEncoder initialise its gain ramps before the first audible block.
         juce::AudioBuffer<float> silence(2, blockSize);
         silence.clear();
@@ -163,7 +209,8 @@ Processor::Processor()
       roomHeight(*parameters.getRawParameterValue(roomHeightId)),
       reflection(*parameters.getRawParameterValue(reflectionId)),
       trim(*parameters.getRawParameterValue(trimId)),
-      original(*parameters.getRawParameterValue(originalId))
+      original(*parameters.getRawParameterValue(originalId)),
+      eq(*parameters.getRawParameterValue(eqId))
 {
 }
 
@@ -215,14 +262,32 @@ void Processor::recallPosition(int index)
     setPositionParameter(parameters, heightId, position.height);
 }
 
+int Processor::getPositionPreset() const
+{
+    const auto radius = distance.load();
+    const auto heading = angle.load();
+    const auto elevation = height.load();
+    for (int i = 0; i < static_cast<int>(std::size(positions)); ++i)
+    {
+        const auto& position = positions[i];
+        if (std::abs(radius - position.distance) < 0.001f
+            && std::abs(heading - position.angle) < 0.01f
+            && std::abs(elevation - position.height) < 0.001f)
+            return i;
+    }
+    return -1;
+}
+
 void Processor::prepareToPlay(double rate, int maxBlockSize)
 {
     engines->setScene(getScene(), reflection.load());
     engines->prepare(rate, maxBlockSize);
     wetMix.reset(rate, 0.025);
     wetGain.reset(rate, 0.025);
+    eqMix.reset(rate, 0.025);
     wetMix.setCurrentAndTargetValue(original.load() > 0.5f ? 0.0f : 1.0f);
     wetGain.setCurrentAndTargetValue(juce::Decibels::decibelsToGain(trim.load()));
+    eqMix.setCurrentAndTargetValue(eq.load());
     clearTails = false;
     prepared = true;
 }
@@ -248,10 +313,12 @@ void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&
         engines->left.encoder.reset();
         engines->right.encoder.reset();
         engines->decoder.reset();
+        engines->listeningEq.reset();
     }
     engines->setScene(getScene(), reflection.load());
     wetMix.setTargetValue(original.load() > 0.5f ? 0.0f : 1.0f);
     wetGain.setTargetValue(juce::Decibels::decibelsToGain(trim.load()));
+    eqMix.setTargetValue(eq.load());
 
     for (int offset = 0; offset < buffer.getNumSamples();)
     {
@@ -265,8 +332,9 @@ void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&
         {
             const auto mix = wetMix.getNextValue();
             const auto gain = wetGain.getNextValue() * mix;
-            left[i] = left[i] * (1.0f - mix) + decodedLeft[i] * gain;
-            right[i] = right[i] * (1.0f - mix) + decodedRight[i] * gain;
+            const auto eqAmount = eqMix.getNextValue();
+            left[i] = left[i] * (1.0f - mix) + engines->listeningEq.process(0, decodedLeft[i], eqAmount) * gain;
+            right[i] = right[i] * (1.0f - mix) + engines->listeningEq.process(1, decodedRight[i], eqAmount) * gain;
         }
         offset += count;
     }
@@ -281,7 +349,17 @@ void Processor::getStateInformation(juce::MemoryBlock& destination)
 void Processor::setStateInformation(const void* data, int bytes)
 {
     if (auto xml = getXmlFromBinary(data, bytes); xml && xml->hasTagName(parameters.state.getType()))
-        parameters.replaceState(juce::ValueTree::fromXml(*xml));
+    {
+        auto state = juce::ValueTree::fromXml(*xml);
+        if (!state.getChildWithProperty("id", eqId).isValid())
+        {
+            juce::ValueTree eqState("PARAM");
+            eqState.setProperty("id", eqId, nullptr);
+            eqState.setProperty("value", 0.0f, nullptr);
+            state.appendChild(eqState, nullptr);
+        }
+        parameters.replaceState(state);
+    }
 }
 }
 

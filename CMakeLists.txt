@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(RegiaBinaurale VERSION 0.1.1 LANGUAGES C CXX)
+project(RegiaBinaurale VERSION 0.2.0 LANGUAGES C CXX)
 
 include(FetchContent)
 FetchContent_Declare(iem
@@ -15,6 +15,7 @@ juce_add_plugin(RegiaBinaurale
     BUNDLE_ID org.reaperiani.regiabinaurale
     PLUGIN_MANUFACTURER_CODE Rpia
     PLUGIN_CODE Rbia
+    AU_MAIN_TYPE kAudioUnitType_Effect
     FORMATS VST3 AU
     VST3_CATEGORIES Fx Spatial
     PRODUCT_NAME "Regia Binaurale")

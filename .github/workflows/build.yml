@@ -12,6 +12,9 @@ permissions:
 
 jobs:
   build:
+    # Never allocate hosted runner minutes on a private repository or fork.
+    if: toJSON(github.event.repository.private) == 'false'
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -54,9 +57,21 @@ jobs:
       - name: Validate AU
         if: runner.os == 'macOS'
         run: |
-          mkdir -p "$HOME/Library/Audio/Plug-Ins/Components"
-          ditto "build/RegiaBinaurale_artefacts/Release/AU/Regia Binaurale.component" \
-                "$HOME/Library/Audio/Plug-Ins/Components/Regia Binaurale.component"
+          component="build/RegiaBinaurale_artefacts/Release/AU/Regia Binaurale.component"
+          components="$HOME/Library/Audio/Plug-Ins/Components"
+          plutil -extract AudioComponents xml1 -o - "$component/Contents/Info.plist"
+          codesign --force --sign - "$component"
+          codesign --verify --strict "$component"
+          mkdir -p "$components"
+          ditto "$component" "$components/Regia Binaurale.component"
+          killall AudioComponentRegistrar 2>/dev/null || true
+          for attempt in {1..10}; do
+            available="$(auval -a)"
+            if grep -Eq '^aufx[[:space:]]+Rbia[[:space:]]+Rpia' <<< "$available"; then
+              break
+            fi
+            sleep 2
+          done
           auval -v aufx Rbia Rpia
       - name: Package
         run: cmake "-DPLATFORM=${{ matrix.package }}" -P cmake/Package.cmake
@@ -67,7 +82,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: toJSON(github.event.repository.private) == 'false' && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:

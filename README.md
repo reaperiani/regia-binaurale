@@ -23,6 +23,8 @@ In REAPER ricarica la lista dei VST e aggiungi **Regia Binaurale** in
 **View → Monitoring FX**. Questo punto della catena resta fuori dal render del
 progetto. Per fare A/B, usa **Stereo originale** e pareggia a orecchio il livello
 dell'ascolto simulato con **Trim binaurale**. Il trim non cambia lo stereo originale.
+**EQ ON/OFF** attiva una curva fissa solo sul binaurale: shelf alto
+a 1759 Hz (+3 dB) e campana a 7826,4 Hz (+4,1 dB).
 
 ## Controlli
 
@@ -32,8 +34,9 @@ dell'ascolto simulato con **Trim binaurale**. Il trim non cambia lo stereo origi
 | Midfield (dal preset di riferimento) | 2,21 m | ±43,3° | +1,485 m |
 | Main | 3,50 m | ±30° | +0,40 m |
 
-I tre pulsanti richiamano solo distanza, angolo e altezza dei monitor. Le casse
-si muovono simmetricamente rispetto al punto d'ascolto. Quando la posizione
+I tre pulsanti richiamano solo distanza, angolo e altezza dei monitor.
+Trascina una cassa nella pianta per muovere la coppia in modo simmetrico oppure
+digita le misure nei campi numerici. Quando la posizione
 richiesta non entra nella stanza, la pianta mostra la posizione effettiva.
 La stanza iniziale (11,16 × 9,96 × 4,95 m), le attenuazioni delle superfici e i
 filtri delle riflessioni riprendono il riferimento RoomEncoder. **Riflessioni**
@@ -55,6 +58,7 @@ ctest --test-dir build -C Release --output-on-failure
 
 Le build GitHub Actions sono scaricabili dalla scheda **Actions**. I tag `v*`
 pubblicano i pacchetti nelle **Releases**. Il sorgente corrispondente è il tag
-della build, con le dipendenze fissate in `CMakeLists.txt`.
+della build, con le dipendenze fissate in `CMakeLists.txt`. Il workflow usa
+solo runner standard e non avvia build sui repository privati.
 
 Vedi [LICENSE](LICENSE) e [NOTICE](NOTICE.md) per licenze e attribuzioni.
