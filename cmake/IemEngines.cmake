@@ -50,6 +50,10 @@ foreach(engine IN ITEMS RoomEncoder BinauralDecoder)
     iem_replace("#include \"PluginEditor.h\"" "")
     iem_replace("return true; // (change this to false if you choose to not supply an editor)" "return false;")
     if(engine STREQUAL "RoomEncoder")
+        # The number of interleaved channel pointers is bounded; do not allocate
+        # an array per reflection inside the host audio callback.
+        iem_replace("juce::Array<IIRfloat*> interleavedDataPtr;\n        interleavedDataPtr.resize (nSIMDFilters);\n        IIRfloat** intrlvdDataArrayPtr = interleavedDataPtr.getRawDataPointer();"
+            "IIRfloat* intrlvdDataArrayPtr[maxNumSIMDFilters];")
         # The parent sets these controls before preparation. Reset the gain ramps
         # on re-prepare so no coefficients leak from the previous stream.
         iem_replace("oldDelay[q] = mRadius[q] * dist2smpls;\n\n    updateFilterCoefficients"

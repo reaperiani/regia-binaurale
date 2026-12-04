@@ -130,6 +130,10 @@ struct Processor::Engines
         }
         decoder.setPlayConfigDetails(channels, 2, rate, blockSize);
         decoder.prepareToPlay(rate, blockSize);
+        // Let RoomEncoder initialise its gain ramps before the first audible block.
+        juce::AudioBuffer<float> silence(2, blockSize);
+        silence.clear();
+        render(silence, 0, blockSize);
     }
 
     void render(const juce::AudioBuffer<float>& input, int offset, int count)
