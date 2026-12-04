@@ -25,10 +25,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout makeLayout()
     {
         layout.add(std::make_unique<juce::AudioParameterFloat>(
             juce::ParameterID { id, 1 }, name, juce::NormalisableRange<float> { min, max, step },
-            initial, juce::AudioParameterFloatAttributes().withLabel(unit)));
+            initial, juce::AudioParameterFloatAttributes().withLabel(juce::String::fromUTF8(unit))));
     };
     add(distanceId, "Distanza casse", 0.4f, 6.0f, 0.01f, positions[0].distance, "m");
-    add(angleId, "Angolo per cassa", 10.0f, 75.0f, 0.1f, positions[0].angle, "°");
+    add(angleId, "Angolo per cassa", 10.0f, 75.0f, 0.1f, positions[0].angle, "\xc2\xb0");
     add(heightId, "Altezza relativa", -0.5f, 1.8f, 0.005f, positions[0].height, "m");
     add(depthId, "Profondita stanza", 3.0f, 14.0f, 0.01f, 11.16f, "m");
     add(widthId, "Larghezza stanza", 2.5f, 12.0f, 0.01f, 9.96f, "m");

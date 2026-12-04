@@ -41,12 +41,15 @@ target_link_libraries(RegiaBinaurale PRIVATE
     juce::juce_audio_utils
     juce::juce_dsp
     juce::juce_osc
+    juce::juce_opengl
     juce::juce_recommended_config_flags)
 
 include(CTest)
 if(BUILD_TESTING)
     add_executable(RegiaSmoke Tests/Smoke.cpp)
-    target_include_directories(RegiaSmoke PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/RegiaBinaurale_artefacts/JuceLibraryCode")
+    target_include_directories(RegiaSmoke PRIVATE $<TARGET_PROPERTY:RegiaBinaurale,INCLUDE_DIRECTORIES>)
+    target_compile_definitions(RegiaSmoke PRIVATE $<TARGET_PROPERTY:RegiaBinaurale,COMPILE_DEFINITIONS>)
+    target_compile_features(RegiaSmoke PRIVATE cxx_std_20)
     target_link_libraries(RegiaSmoke PRIVATE RegiaBinaurale)
     add_test(NAME RegiaSmoke COMMAND RegiaSmoke)
 endif()
