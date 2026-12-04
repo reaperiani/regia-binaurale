@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(RegiaBinaurale VERSION 0.1.0 LANGUAGES C CXX)
+project(RegiaBinaurale VERSION 0.1.1 LANGUAGES C CXX)
 
 include(FetchContent)
 FetchContent_Declare(iem
@@ -36,6 +36,11 @@ target_compile_definitions(RegiaBinaurale PUBLIC
     DONT_SET_USING_JUCE_NAMESPACE=1
     JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0 JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_JACK=0 JUCE_PLUGINHOST_LADSPA=0)
+if(APPLE)
+    # JUCE's audio_basics and dsp already select vDSP on macOS. Set it
+    # consistently in their consumers too: it changes SIMD type layouts on ARM.
+    target_compile_definitions(RegiaBinaurale PUBLIC JUCE_USE_VDSP_FRAMEWORK=1)
+endif()
 target_link_libraries(RegiaBinaurale PRIVATE
     IemIr
     juce::juce_audio_utils

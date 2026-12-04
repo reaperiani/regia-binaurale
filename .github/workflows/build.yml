@@ -45,6 +45,12 @@ jobs:
         run: cmake --build build --config Release --parallel 3
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
+      - name: Diagnose macOS test failure
+        if: failure() && runner.os == 'macOS'
+        run: |
+          if [[ -x build/RegiaSmoke ]]; then
+            lldb --batch -o run -k 'thread backtrace all' -- build/RegiaSmoke
+          fi
       - name: Validate AU
         if: runner.os == 'macOS'
         run: |

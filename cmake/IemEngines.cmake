@@ -23,6 +23,7 @@ foreach(engine IN ITEMS RoomEncoder BinauralDecoder)
     file(READ "${engine_dir}/PluginProcessor.h" source)
     iem_replace("#include \"../../resources/" "#include \"")
     if(engine STREQUAL "RoomEncoder")
+        iem_replace("#define JUCE_USE_VDSP_FRAMEWORK 1\n\n" "")
         iem_replace("#include \"../JuceLibraryCode/JuceHeader.h\"" "#include <JuceHeader.h>")
         iem_replace("#include \"customComponents/FilterVisualizer.h\"" "")
         iem_replace("float powReflCoeff[maxOrderImgSrc + 1];"
